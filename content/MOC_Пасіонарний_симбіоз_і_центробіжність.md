@@ -4,7 +4,16 @@ aliases:
 - MOC симбіоз центробіжність
 - центральна карта закону центробіжності
 - хаб імперської теорії
-tags: [MOC, theory/empires, theory/ethnogenesis, theory/symbiosis, theory/methodology, theory/reflexivity, theory/noosphere, status/active, language/uk]
+tags:
+- MOC
+- theory/empires
+- theory/ethnogenesis
+- theory/symbiosis
+- theory/methodology
+- theory/reflexivity
+- theory/noosphere
+- status/active
+- language/uk
 related:
 - "[[Закон_етногенетичної_центробіжності]]"
 - "[[Пасіонарний_симбіоз_тип_Б]]"

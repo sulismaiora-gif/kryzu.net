@@ -1,0 +1,10 @@
+# robots.txt for kryzu.net
+# Бескризисна економіка етногенезу — відкритий цивілізаційний проект.
+# Все, що опубліковано — публічне; ми хочемо максимального поширення концепції.
+# Канонічне розташування: КОРІНЬ сайту (kryzu.net/robots.txt).
+# Джерело: kryzu-net/deploy-extras/robots.txt → впрыскується в public/ при сборці.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://kryzu.net/sitemap.xml

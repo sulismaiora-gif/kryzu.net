@@ -1,0 +1,78 @@
+# =====================================================================
+# .htaccess для kryzu.net (Hostinger / LiteSpeed-Apache, public_html/)
+# Закрывает рекомендации аудита: security-заголовки, HTTPS, сжатие, кэш.
+# Источник: kryzu-net/deploy-extras/.htaccess
+# Впрыскивается в public/ при сборке (update-kryzu.ps1, post-build блок).
+# =====================================================================
+
+# --- Принудительный HTTPS + www -> без www ---------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # http -> https
+    RewriteCond %{HTTPS} off
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    # www -> без www (канонический хост)
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# --- Security-заголовки ----------------------------------------------
+<IfModule mod_headers.c>
+    # HSTS: 1 год, включая поддомены. Включать ТОЛЬКО когда уверен,
+    # что весь сайт навсегда на HTTPS (откатить трудно).
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+    # Запрет встраивания в iframe (clickjacking)
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    # Запрет MIME-sniffing
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Контроль реферера
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Ограничение мощных API браузера
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), interest-cohort=()"
+
+    # Content-Security-Policy.
+    # 'unsafe-inline' для script/style оставлен намеренно: Quartz активно
+    # использует inline-скрипты и стили. Это сознательный компромисс —
+    # можно ужесточить позже через nonce. Перечислены реально используемые CDN:
+    # Google Fonts, cdnjs, jsdelivr, Plausible (аналитика), giscus (комментарии).
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://plausible.io https://giscus.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: https:; connect-src 'self' https://plausible.io; frame-src https://giscus.app; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
+
+# --- Сжатие (gzip) ---------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+    AddOutputFilterByType DEFLATE application/javascript application/x-javascript
+    AddOutputFilterByType DEFLATE application/json application/xml
+    AddOutputFilterByType DEFLATE image/svg+xml application/rss+xml
+    AddOutputFilterByType DEFLATE font/ttf font/otf font/woff font/woff2
+</IfModule>
+
+# --- Кэширование статики --------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    # HTML — короткий кэш (контент обновляется при пересборке)
+    ExpiresByType text/html "access plus 1 hour"
+    # CSS/JS — Quartz версионирует имена косвенно; держим неделю
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    # Шрифты и изображения — долго
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/x-icon "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+    ExpiresByType application/rss+xml "access plus 1 hour"
+</IfModule>
+
+# --- Закрыть прямой доступ к служебным файлам ------------------------
+<FilesMatch "\.(ps1|sh|bat|log|md|yml|yaml|ts|json)$">
+    Require all denied
+</FilesMatch>
+# robots.txt и sitemap.xml должны остаться доступны — они не подпадают.
+
+# --- Кастомная 404 (Quartz генерирует 404.html) ----------------------
+ErrorDocument 404 /404.html

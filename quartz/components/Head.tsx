@@ -36,6 +36,47 @@ export default (() => {
     )
     const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
+    // --- Schema.org JSON-LD (SEO structured data) ---------------------
+    // WebSite for the homepage, Article for every content page.
+    const orgName = cfg.pageTitle
+    const lang = cfg.locale?.split("-")[0] ?? "ru"
+    const headline = fileData.frontmatter?.title ?? title
+    const publisher = {
+      "@type": "Organization",
+      name: orgName,
+      logo: { "@type": "ImageObject", url: ogImageDefaultPath },
+    }
+    const created = fileData.dates?.created?.toISOString()
+    const modified = fileData.dates?.modified?.toISOString()
+    const isHome = fileData.slug === "index"
+    const structuredData =
+      fileData.slug === "404"
+        ? null
+        : isHome
+          ? {
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: orgName,
+              url: url.toString(),
+              description,
+              inLanguage: lang,
+              publisher,
+            }
+          : {
+              "@context": "https://schema.org",
+              "@type": "Article",
+              headline,
+              description,
+              url: socialUrl,
+              inLanguage: lang,
+              image: ogImageDefaultPath,
+              mainEntityOfPage: { "@type": "WebPage", "@id": socialUrl },
+              author: { "@type": "Organization", name: orgName },
+              publisher,
+              ...(created ? { datePublished: created } : {}),
+              ...(modified ? { dateModified: modified } : {}),
+            }
+
     return (
       <head>
         <title>{title}</title>
@@ -85,6 +126,15 @@ export default (() => {
         <link rel="icon" href={iconPath} />
         <meta name="description" content={description} />
         <meta name="generator" content="Quartz" />
+
+        {structuredData && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(structuredData).split("<").join("\\u003c"),
+            }}
+          />
+        )}
 
         {css.map((resource) => CSSResourceToStyleElement(resource, true))}
         {js

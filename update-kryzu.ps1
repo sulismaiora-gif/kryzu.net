@@ -44,10 +44,11 @@ $vault   = "C:\Users\User\obsidian-vault\Obsidian Vault"
 $kryzu   = "C:\Users\User\kryzu-net"
 $content = Join-Path $kryzu "content"
 
-$explicitExcludeDirs  = @("inbox")
+$explicitExcludeDirs  = @("inbox", "Obsidian_vault_gotoviy")
 $explicitExcludeFiles = @("CLAUDE.md", "README.md", "README_*.md")
-$excludeExtensions    = @(".canvas", ".base")
-$preserveInContent    = @("index.md", "note.md", ".gitkeep", ".gitignore")
+$excludeExtensions    = @(".canvas", ".base", ".ps1", ".sh", ".bat")
+$preserveInContent    = @("index.md", "note.md", ".gitkeep", ".gitignore",
+                          "about.md", "contacts.md", "privacy.md", "terms.md")
 
 # --- HELPERS ---------------------------------------------------------
 function Log($msg, $color = "White") {
@@ -306,6 +307,38 @@ if ($NoBuild) {
         } finally {
             Pop-Location
         }
+    }
+}
+
+# --- POST-BUILD: root files injection + cleanup ----------------------
+# Quartz wipes public/ on every build, so root-level files (.htaccess,
+# robots.txt) must be re-injected after the build from deploy-extras/.
+# Also strips files that must never be served publicly.
+if (-not $DryRun) {
+    Log "`n=== Post-build: root files + cleanup ===" Cyan
+    $publicDir = Join-Path $kryzu "public"
+    $extras    = Join-Path $kryzu "deploy-extras"
+    if (Test-Path $publicDir) {
+        # 1. Inject .htaccess and robots.txt into the SITE ROOT
+        foreach ($f in @(".htaccess", "robots.txt")) {
+            $src = Join-Path $extras $f
+            if (Test-Path $src) {
+                Copy-Item $src (Join-Path $publicDir $f) -Force
+                Log "  injected: $f" Green
+            } else {
+                Log "  WARN: missing $src" Yellow
+            }
+        }
+        # 2. Remove misplaced /static/robots.txt — crawlers read ONLY /robots.txt
+        $staleRobots = Join-Path $publicDir "static\robots.txt"
+        if (Test-Path $staleRobots) { Remove-Item $staleRobots -Force; Log "  removed: static/robots.txt" Gray }
+        # 3. Defensive: strip anything that must never be public
+        foreach ($junk in @("deploy_depersonalization.ps1", "Obsidian_vault_gotoviy")) {
+            $jp = Join-Path $publicDir $junk
+            if (Test-Path $jp) { Remove-Item $jp -Recurse -Force; Log "  removed junk: $junk" Gray }
+        }
+    } else {
+        Log "  public/ not found, skipped" Yellow
     }
 }
 
